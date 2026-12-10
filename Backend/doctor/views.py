@@ -16,6 +16,7 @@ import os
 from utils.symptom_encoder import encode
 from utils.report_generator import generate_report
 from utils.treatment_engine import get_treatment
+import certifi
 
 
 # ================== 🔥 MONGODB CONNECTION (FIXED) ==================
@@ -26,7 +27,8 @@ MONGO_URI = os.environ.get(
 
 client = MongoClient(
     MONGO_URI,
-    serverSelectionTimeoutMS=5000,  # 5 sec max
+    tlsCAFile=certifi.where(),
+    serverSelectionTimeoutMS=5000,
     connectTimeoutMS=5000,
     socketTimeoutMS=5000
 )
