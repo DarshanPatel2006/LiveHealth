@@ -9,25 +9,20 @@ from bs4 import BeautifulSoup
 import feedparser
 from bson import json_util
 from bson.json_util import dumps
-# Simple home view (if needed)
-
-from django.http import JsonResponse
 from rest_framework.decorators import api_view
 import joblib
 import os
 
-from rest_framework.decorators import api_view
-from django.http import JsonResponse
-
-
 from utils.symptom_encoder import encode
-
 from utils.report_generator import generate_report
 from utils.treatment_engine import get_treatment
 
 
-# ================== 🔥 MONGODB CONNECTION (ONLY CHANGE) ==================
-MONGO_URI = "mongodb+srv://pateldarshanp02_db_user:9o06vQxT2lVFtGVN@jeevixacluster.ks8p5gz.mongodb.net/"
+# ================== 🔥 MONGODB CONNECTION (FIXED) ==================
+MONGO_URI = os.environ.get(
+    "MONGO_URI",
+    "mongodb+srv://pateldarshanp02_db_user:9o06vQxT2lVFtGVN@jeevixacluster.ks8p5gz.mongodb.net/jeevixa?retryWrites=true&w=majority"
+)
 
 client = MongoClient(
     MONGO_URI,
@@ -36,7 +31,8 @@ client = MongoClient(
     socketTimeoutMS=5000
 )
 db = client["jeevixa"]
-# =======================================================================
+# ===================================================================
+
 try:
     client.server_info()
     print("Mongo Connected ✅")
@@ -47,7 +43,6 @@ except Exception as e:
 model_path = os.path.join(os.path.dirname(__file__), 'trained_model.joblib')
 model = joblib.load(model_path)
 
-# Symptom list (same as used during training)
 
 @api_view(['POST'])
 def predict_disease(request):
@@ -79,8 +74,10 @@ def predict_disease(request):
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
 
+
 def home(request):
     return render(request, 'home.html')
+
 
 @csrf_exempt
 def signup_view(request):
@@ -109,7 +106,6 @@ def signup_view(request):
                 response["Access-Control-Allow-Origin"] = "*"
                 return response
 
-            
             users = db['users']
 
             if users.find_one({'email': email}):
@@ -141,7 +137,7 @@ def signup_view(request):
                     'address': data.get('address'),
                     'medicalHistory': data.get('medicalHistory')
                 })
-            # users.insert_one(user_data)
+
             try:
                 users.insert_one(user_data)
             except Exception as e:
@@ -159,6 +155,7 @@ def signup_view(request):
     response = JsonResponse({'message': 'Only POST method allowed'}, status=405)
     response["Access-Control-Allow-Origin"] = "*"
     return response
+
 
 @csrf_exempt
 def login_view(request):
@@ -180,7 +177,6 @@ def login_view(request):
                 response["Access-Control-Allow-Origin"] = "*"
                 return response
 
-            
             users = db['users']
 
             user = users.find_one({'email': email})
@@ -194,7 +190,6 @@ def login_view(request):
                 response["Access-Control-Allow-Origin"] = "*"
                 return response
 
-            # Here return role also
             response = JsonResponse({
                 'message': 'Login successful',
                 'role': user.get('role'),
@@ -214,9 +209,9 @@ def login_view(request):
     response["Access-Control-Allow-Origin"] = "*"
     return response
 
+
 @csrf_exempt
 def appointments_api(request):
-    
     appointments = db['appointments']
 
     if request.method == 'OPTIONS':
@@ -229,7 +224,6 @@ def appointments_api(request):
     if request.method == 'POST':
         try:
             data = json.loads(request.body.decode('utf-8'))
-            # Required fields: patient, doctor, date, time, reason
             required = ['patient', 'doctor', 'date', 'time', 'reason']
             if not all(k in data and data[k] for k in required):
                 response = JsonResponse({'message': 'Missing required fields'}, status=400)
@@ -242,7 +236,7 @@ def appointments_api(request):
                 'time': data['time'],
                 'reason': data['reason'],
                 'status': data.get('status', 'Pending'),
-                'message':''
+                'message': ''
             }
             result = appointments.insert_one(appointment)
             appointment['_id'] = str(result.inserted_id)
@@ -256,7 +250,6 @@ def appointments_api(request):
 
     if request.method == 'GET':
         try:
-            # Optionally filter by patient or doctor via query params
             patient = request.GET.get('patient')
             doctor = request.GET.get('doctor')
             query = {}
@@ -286,8 +279,7 @@ def appointments_api(request):
                 response["Access-Control-Allow-Origin"] = "*"
                 return response
             from bson import ObjectId
-            
-            appointments = db['appointments']
+
             update_fields = {'status': status, 'message': message}
             result = appointments.update_one({'_id': ObjectId(appt_id)}, {'$set': update_fields})
             if result.matched_count == 0:
@@ -308,6 +300,7 @@ def appointments_api(request):
     response["Access-Control-Allow-Origin"] = "*"
     return response
 
+
 @csrf_exempt
 def doctors_api(request):
     if request.method == 'OPTIONS':
@@ -319,12 +312,10 @@ def doctors_api(request):
 
     if request.method == 'GET':
         try:
-            
             users = db['users']
             doctors = list(users.find({'role': 'doctor'}))
             for d in doctors:
                 d['_id'] = str(d['_id'])
-            # Only return relevant fields
             doctor_list = [
                 {
                     '_id': d['_id'],
@@ -348,14 +339,12 @@ def doctors_api(request):
     print("hello !")
     return response
 
+
 @csrf_exempt
 def get_diseases(request):
     if request.method == "GET":
         try:
-            client = MongoClient("mongodb://localhost:27017/")
-            db = client["Digital_Doctor"]
             disease_collection = db["diseasepost"]
-
             diseases = list(disease_collection.find({}, {"_id": 0}))
 
             response = JsonResponse(diseases, safe=False)
@@ -373,7 +362,6 @@ def get_diseases(request):
 
 @csrf_exempt
 def doctor_appointment_stats(request):
-    # Always allow OPTIONS for CORS
     if request.method == 'OPTIONS':
         response = JsonResponse({'message': 'CORS preflight passed'})
         response["Access-Control-Allow-Origin"] = "*"
@@ -381,7 +369,6 @@ def doctor_appointment_stats(request):
         response["Access-Control-Allow-Headers"] = "Content-Type"
         return response
 
-    # Main logic
     if request.method == 'POST':
         try:
             data = json.loads(request.body.decode('utf-8'))
@@ -392,8 +379,6 @@ def doctor_appointment_stats(request):
                 response["Access-Control-Allow-Origin"] = "*"
                 return response
 
-            client = MongoClient("mongodb://localhost:27017/")
-            db = client["Digital_Doctor"]
             appointments = db["appointments"]
 
             accepted = appointments.count_documents({"doctor": email, "status": "Accepted"})
@@ -413,8 +398,7 @@ def doctor_appointment_stats(request):
             response["Access-Control-Allow-Origin"] = "*"
             return response
 
-    # For all other methods
-    response = JsonResponse({'message': 'Method not allowed'}, status=200)  # Don't use 405
+    response = JsonResponse({'message': 'Method not allowed'}, status=200)
     response["Access-Control-Allow-Origin"] = "*"
     response["Access-Control-Allow-Methods"] = "POST, OPTIONS"
     response["Access-Control-Allow-Headers"] = "Content-Type"
@@ -423,7 +407,6 @@ def doctor_appointment_stats(request):
 
 @csrf_exempt
 def add_disease(request):
-    # Handle CORS preflight
     if request.method == "OPTIONS":
         response = JsonResponse({'message': 'CORS preflight passed'})
         response["Access-Control-Allow-Origin"] = "*"
@@ -435,19 +418,13 @@ def add_disease(request):
         try:
             data = json.loads(request.body)
 
-            # Required fields check
             required = ["id", "category", "name", "description", "symptoms", "email"]
             if not all(field in data for field in required):
                 response = JsonResponse({"error": "Missing required fields"}, status=400)
                 response["Access-Control-Allow-Origin"] = "*"
                 return response
 
-            # MongoDB connection inside the function
-            client = MongoClient("mongodb://localhost:27017/")
-            db = client["Digital_Doctor"]
             collection = db["diseasepost"]
-
-            # Insert to MongoDB
             collection.insert_one(data)
 
             response = JsonResponse({"message": "Disease added successfully"}, status=201)
@@ -464,20 +441,16 @@ def add_disease(request):
     return response
 
 
-
 @csrf_exempt
 def recommendation_view(request):
     try:
         if request.method == "OPTIONS":
-            # Handle CORS preflight request
             response = JsonResponse({"message": "CORS preflight successful"})
             response["Access-Control-Allow-Origin"] = "*"
             response["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
             response["Access-Control-Allow-Headers"] = "Content-Type"
             return response
 
-        client = MongoClient("mongodb://localhost:27017/")
-        db = client["Digital_Doctor"]
         collection = db["diseasepost"]
 
         if request.method == "GET":
