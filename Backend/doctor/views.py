@@ -27,7 +27,7 @@ from utils.treatment_engine import get_treatment
 
 
 # ================== 🔥 MONGODB CONNECTION (ONLY CHANGE) ==================
-MONGO_URI = "mongodb+srv://campustalk2026_db_user:XfC92GTFkXnLB4Ra@jeevixacluster.3rndwwv.mongodb.net/jeevixa?retryWrites=true&w=majority"
+MONGO_URI = "mongodb+srv://pateldarshanp02_db_user:9o06vQxT2lVFtGVN@jeevixacluster.ks8p5gz.mongodb.net/"
 
 client = MongoClient(
     MONGO_URI,
